@@ -1,0 +1,400 @@
+<div class="migration-dashboard">
+
+  <!-- HEADER -->
+  <div class="row mb-3">
+    <div class="col-sm-12">
+      <div class="dash-header d-flex justify-content-between align-items-center bg-white p-3 rounded shadow-sm border flex-wrap gap-2">
+        <div>
+          <h4 class="mb-1 fw-bold text-primary">Migration History</h4>
+          <p class="text-muted small mb-0">Every migration and validation run, with downloadable success/error CSVs and PDF audit reports.</p>
+        </div>
+        <div class="d-flex align-items-center gap-3">
+          @if (lastUpdated(); as updatedAt) {
+          <span class="text-muted small d-none d-md-inline-flex align-items-center gap-1">
+            <i class="feather icon-clock"></i> Updated {{ updatedAt | date:'shortTime' }}
+          </span>
+          }
+          <button class="btn btn-outline-primary bg-blue shadow-sm d-flex align-items-center gap-2 rounded-pill px-3"
+            (click)="fetchHistory()" [disabled]="isLoading()">
+            <i class="feather icon-refresh-cw" [class.fa-spin]="isLoading()"></i> Refresh
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FILTER BAR -->
+  <app-history-filter-bar [busy]="isLoading()" (apply)="onFiltersApplied($event)"></app-history-filter-bar>
+
+  <!-- ========================================== -->
+  <!-- HISTORY TABLES (Migrations / Validations) -->
+  <!-- ========================================== -->
+  <div class="row">
+    <div class="col-sm-12">
+      <div class="card shadow-sm border-0 rounded-3">
+        <div class="card-header history-tabs-header bg-white border-0 pt-3 px-3 pb-0">
+          <ul class="nav nav-tabs history-tabs" role="tablist">
+            <li class="nav-item">
+              <a class="nav-link" [class.active]="activeTab() === 'migrations'" (click)="setTab('migrations')"
+                role="tab" [attr.aria-selected]="activeTab() === 'migrations'">
+                <i class="feather icon-upload-cloud me-1"></i> Migrations ({{ migrationLogs().length }})
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" [class.active]="activeTab() === 'validations'" (click)="setTab('validations')"
+                role="tab" [attr.aria-selected]="activeTab() === 'validations'">
+                <i class="feather icon-check-square me-1"></i> Validations ({{ validationLogs().length }})
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <div class="card-body history-body p-3">
+
+          @if (isLoading()) {
+          <div class="d-flex flex-column align-items-center justify-content-center p-5 text-muted">
+            <span class="spinner-border text-primary mb-3" style="width: 3rem; height: 3rem;" role="status"></span>
+            <h5 class="fw-bold">Fetching Records...</h5>
+          </div>
+          } @else if (errorMessage(); as error) {
+          <div class="alert alert-danger m-0 d-flex align-items-center shadow-sm gap-3">
+            <i class="feather icon-alert-triangle fs-4"></i>
+            <div class="flex-grow-1">
+              <h6 class="fw-bold mb-0">Error</h6>
+              <span class="small">{{ error }}</span>
+            </div>
+            <button class="btn btn-sm btn-outline-danger" (click)="fetchHistory()">Retry</button>
+          </div>
+
+          <!-- ===================== MIGRATIONS TAB ===================== -->
+          } @else if (activeTab() === 'migrations') {
+          @if (migrationLogs().length === 0) {
+          <div class="text-center p-5 bg-light rounded m-0 border border-dashed">
+            <div class="d-inline-flex align-items-center justify-content-center bg-white text-muted rounded-circle mb-3 shadow-sm"
+              style="width: 70px; height: 70px;">
+              <i class="feather icon-clock fs-1"></i>
+            </div>
+            <h4 class="fw-bold text-dark">No Migration History Found</h4>
+            <p class="text-muted mb-0">Once you execute a migration, your audit logs and CSV reports will appear here.
+            </p>
+          </div>
+          } @else {
+          <div class="table-responsive rounded-3 border">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th class="py-3 ps-4 text-muted small fw-bold text-uppercase">Date &amp; Time</th>
+                  <th class="py-3 text-muted small fw-bold text-uppercase">Migration CRM</th>
+                  <th class="py-3 text-muted small fw-bold text-uppercase">Target Object</th>
+                  <th class="py-3 text-muted small fw-bold text-uppercase">Records</th>
+                  <th class="py-3 text-muted small fw-bold text-uppercase">Status</th>
+                  <th class="py-3 text-muted small fw-bold text-uppercase">Migration Mode</th>
+                  <th class="py-3 pe-4 text-end text-muted small fw-bold text-uppercase">Download</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (log of pagedMigrations(); track log.id) {
+                <tr>
+                  <td class="ps-4">
+                    <div class="fw-bold text-dark">{{ log.created_at | date:'MMM dd, yyyy' }}</div>
+                    <div class="text-muted small">
+                      <i class="feather icon-clock me-1"></i>{{ log.created_at | date:'shortTime' }}
+                    </div>
+                  </td>
+
+                  <td>
+                    <div class="d-flex align-items-center gap-2">
+                      <span class="badge py-1 px-2 d-flex align-items-center gap-1 shadow-sm"
+                        [ngStyle]="getCrmBadgeStyle(log.source_crm)">
+                        <i class="feather" [ngClass]="getCrmIcon(log.source_crm)"></i>
+                        {{ log.source_crm | titlecase }}
+                      </span>
+
+                      <span class="pathway-connector d-flex align-items-center justify-content-center"
+                        title="Migration crm">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                          stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="m17 2 4 4-4 4"></path>
+                          <path d="M3 11v-1a4 4 0 0 1 4-4h14"></path>
+                          <path d="m7 22-4-4 4-4"></path>
+                          <path d="M21 13v1a4 4 0 0 1-4 4H3"></path>
+                        </svg>
+                      </span>
+
+                      <span class="badge py-1 px-2 d-flex align-items-center gap-1 shadow-sm"
+                        [ngStyle]="getCrmBadgeStyle(log.target_crm)">
+                        <i class="feather" [ngClass]="getCrmIcon(log.target_crm)"></i>
+                        {{ log.target_crm | titlecase }}
+                      </span>
+                    </div>
+                  </td>
+
+                  <td>
+                    <div class="object-cell">
+                      <span class="badge bg-primary-subtle text-primary border border-primary-subtle py-1 px-2 text-nowrap">
+                        <i class="feather icon-box me-1"></i> {{ log.target_object }}
+                      </span>
+                      @if (log.run_type === 'retry') {
+                      <span class="run-tag run-tag-retry" title="This row is a retry of failed records, not a normal migration">
+                        <i class="feather icon-refresh-cw"></i> Retry{{ log.retry_round ? ' #' + log.retry_round : '' }}
+                      </span>
+                      } @else if (log.run_type === 'restart') {
+                      <span class="run-tag run-tag-restart" title="Started over from an earlier run">
+                        <i class="feather icon-rotate-ccw"></i> Restart
+                      </span>
+                      }
+                    </div>
+                  </td>
+
+                  <td>
+                    <div class="records-cell">
+                      <div class="records-total">
+                        <span class="records-total-label">total records:</span>
+                        <span class="records-total-value">{{ log.total_records | number }}</span>
+                        
+                      </div>
+
+                      <div class="records-breakdown">
+                        <span class="record-stat record-stat-success">
+                          <i class="feather icon-check-circle"></i>
+                          <span class="record-stat-value">{{ log.success_count | number }}</span>
+                          <span class="record-stat-label">Success</span>
+                        </span>
+                        <span class="record-stat record-stat-danger">
+                          <i class="feather icon-alert-circle"></i>
+                          <span class="record-stat-value">{{ log.error_count | number }}</span>
+                          <span class="record-stat-label">Failed</span>
+                        </span>
+                      </div>
+                    </div>
+                  </td>
+
+                  <td>
+                    @if (log.error_count === 0) {
+                    <span class="badge bg-success-subtle text-success-emphasis p-3 border border-success-subtle shadow-sm py-1 px-2">
+                      <i class="feather icon-check"></i> Perfect
+                    </span>
+                    } @else if (log.success_count === 0) {
+                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle shadow-sm py-1 px-2">
+                      <i class="feather icon-x"></i> Failed
+                    </span>
+                    } @else {
+                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle shadow-sm py-1 px-2">
+                      <i class="feather icon-alert-triangle"></i> Partial
+                    </span>
+                    }
+                  </td>
+
+                  <td>
+                    <span class="mode-badge" [ngClass]="migrationModeClass(log)" [title]="log.source_mode || migrationModeLabel(log)">
+                      <i class="feather" [ngClass]="migrationModeIcon(log)"></i>
+                      {{ migrationModeLabel(log) }}
+                    </span>
+                  </td>
+
+                  <td class="pe-4 text-end">
+                    <div class="download-actions">
+                      @if (log.success_csv_url) {
+                      <a [href]="log.success_csv_url" target="_blank" rel="noopener noreferrer" download
+                        class="dl-btn dl-btn-success" title="Download successfully migrated records (CSV)">
+                        <i class="feather icon-check-circle"></i>
+                        <span>Success</span>
+                        <i class="feather icon-download dl-btn-download-icon"></i>
+                      </a>
+                      }
+                      @if (log.error_csv_url) {
+                      <a [href]="log.error_csv_url" target="_blank" rel="noopener noreferrer" download
+                        class="dl-btn dl-btn-danger" title="Download failed records &amp; errors (CSV)">
+                        <i class="feather icon-alert-circle"></i>
+                        <span>Errors</span>
+                        <i class="feather icon-download dl-btn-download-icon"></i>
+                      </a>
+                      }
+                      @if (log.pdf_url) {
+                      <a [href]="log.pdf_url" target="_blank" rel="noopener noreferrer"
+                        class="dl-btn dl-btn-primary" title="View PDF audit summary (opens in a new tab)">
+                        <i class="feather icon-file-text"></i>
+                        <span>Report</span>
+                        <i class="feather icon-download dl-btn-download-icon"></i>
+                      </a>
+                      }
+                      @if (!log.success_csv_url && !log.error_csv_url && !log.pdf_url) {
+                      <span class="small text-muted">—</span>
+                      }
+                    </div>
+                  </td>
+                </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          }
+
+          <!-- ===================== VALIDATIONS TAB ===================== -->
+          } @else {
+          @if (validationLogs().length === 0) {
+          <div class="text-center p-5 bg-light rounded m-0 border border-dashed">
+            <div class="d-inline-flex align-items-center justify-content-center bg-white text-muted rounded-circle mb-3 shadow-sm"
+              style="width: 70px; height: 70px;">
+              <i class="feather icon-check-square fs-1"></i>
+            </div>
+            <h4 class="fw-bold text-dark">No Validation History Found</h4>
+            <p class="text-muted mb-0">Once you run a validation pass, its stats and invalid-record report will appear
+              here.</p>
+          </div>
+          } @else {
+          <div class="table-responsive rounded-3 border">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th class="py-3 ps-4 text-muted small fw-bold text-uppercase">Date &amp; Time</th>
+                  <th class="py-3 text-muted small fw-bold text-uppercase">Source</th>
+                  <th class="py-3 text-muted small fw-bold text-uppercase">Object</th>
+                  <th class="py-3 text-muted small fw-bold text-uppercase">Records</th>
+                  <th class="py-3 text-muted small fw-bold text-uppercase">Pass Rate</th>
+                  @if (hasValidationErrors()) {
+                  <th class="py-3 text-muted small fw-bold text-uppercase">Top Errors</th>
+                  }
+                  <th class="py-3 pe-4 text-end text-muted small fw-bold text-uppercase">Download</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (log of pagedValidations(); track log.id) {
+                <tr>
+                  <td class="ps-4">
+                    <div class="fw-bold text-dark">{{ log.created_at | date:'MMM dd, yyyy' }}</div>
+                    <div class="text-muted small"><i class="feather icon-clock me-1"></i>{{ log.created_at |
+                      date:'shortTime' }}</div>
+                  </td>
+
+                  <td>
+                    <span class="badge py-1 px-2 d-flex align-items-center gap-1 shadow-sm"
+                      style="width: fit-content;" [ngStyle]="getCrmBadgeStyle(log.source_crm)">
+                      <i class="feather" [ngClass]="getCrmIcon(log.source_crm)"></i>
+                      {{ log.source_crm | titlecase }}
+                    </span>
+                  </td>
+
+                  <td>
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle py-1 px-2">
+                      <i class="feather icon-box me-1"></i> {{ log.target_object }}
+                    </span>
+                  </td>
+
+                  <td>
+                    <div class="records-cell">
+                      <div class="records-total">
+                        <span class="records-total-label">total records:</span>
+                        <span class="records-total-value">{{ log.total_records | number }}</span>
+                        
+                      </div>
+
+                      <div class="records-breakdown">
+                        <span class="record-stat record-stat-success">
+                          <i class="feather icon-check-circle"></i>
+                          <span class="record-stat-value">{{ log.valid_count | number }}</span>
+                          <span class="record-stat-label">Valid</span>
+                        </span>
+                        <span class="record-stat record-stat-danger">
+                          <i class="feather icon-alert-circle"></i>
+                          <span class="record-stat-value">{{ log.invalid_count | number }}</span>
+                          <span class="record-stat-label">Invalid</span>
+                        </span>
+                        @if (log.duplicate_count > 0) {
+                        <span class="record-stat record-stat-warning">
+                          <i class="feather icon-copy"></i>
+                          <span class="record-stat-value">{{ log.duplicate_count | number }}</span>
+                          <span class="record-stat-label">Dup</span>
+                        </span>
+                        }
+                      </div>
+                    </div>
+                  </td>
+
+                  <td>
+                    @if (log.total_records === 0) {
+                    <span class="pass-badge pass-badge-neutral">—</span>
+                    } @else if (log.invalid_count === 0) {
+                    <span class="pass-badge pass-badge-success"><i class="feather icon-check"></i> {{ passRate(log) }}% · All valid</span>
+                    } @else if (log.valid_count === 0) {
+                    <span class="pass-badge pass-badge-danger"><i class="feather icon-x"></i> {{ passRate(log) }}% · All invalid</span>
+                    } @else {
+                    <span class="pass-badge pass-badge-warning"><i class="feather icon-alert-triangle"></i> {{ passRate(log) }}% · Mixed</span>
+                    }
+                  </td>
+
+                  @if (hasValidationErrors()) {
+                  <td>
+                    @if (log.error_summary && log.error_summary.length > 0) {
+                    <span class="small text-dark" [title]="topErrorCategories(log.error_summary, 8)">
+                      {{ topErrorCategories(log.error_summary) }}
+                    </span>
+                    } @else {
+                    <span class="small text-muted">—</span>
+                    }
+                  </td>
+                  }
+
+                  <td class="pe-4 text-end">
+                    <div class="download-actions">
+                      @if (log.valid_csv_url) {
+                      <a [href]="log.valid_csv_url" target="_blank" rel="noopener noreferrer" download
+                        class="dl-btn dl-btn-success" title="Download successfully validated records (CSV)">
+                        <i class="feather icon-check-circle"></i>
+                        <span>Success</span>
+                        <i class="feather icon-download dl-btn-download-icon"></i>
+                      </a>
+                      }
+                      @if (log.invalid_csv_url) {
+                      <a [href]="log.invalid_csv_url" target="_blank" rel="noopener noreferrer" download
+                        class="dl-btn dl-btn-danger" title="Download invalid records &amp; errors (CSV)">
+                        <i class="feather icon-alert-circle"></i>
+                        <span>Invalid</span>
+                        <i class="feather icon-download dl-btn-download-icon"></i>
+                      </a>
+                      }
+                    </div>
+                  </td>
+                </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          }
+          }
+
+          <!-- ===================== PAGINATION ===================== -->
+          @if (!isLoading() && !errorMessage() && currentTotal() > 0) {
+          <div class="history-pager d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3">
+            <div class="d-flex flex-wrap align-items-center gap-2 text-muted small">
+              <label for="historyPageSize" class="mb-0">Rows per page</label>
+              <select id="historyPageSize" class="form-select form-select-sm pager-size" [ngModel]="pageSize()"
+                (ngModelChange)="setPageSize($event)">
+                @for (n of pageSizeOptions; track n) {
+                <option [ngValue]="n">{{ n }}</option>
+                }
+              </select>
+              <span>Showing {{ pageStart() }}&ndash;{{ pageEnd() }} of {{ currentTotal() }}</span>
+            </div>
+
+            <nav aria-label="History pagination">
+              <ul class="pagination pagination-sm mb-0">
+                <li class="page-item" [class.disabled]="currentPage() === 1">
+                  <a class="page-link" role="button" (click)="prevPage()">Previous</a>
+                </li>
+                @for (p of visiblePages(); track p) {
+                <li class="page-item" [class.active]="p === currentPage()">
+                  <a class="page-link" role="button" (click)="goToPage(p)">{{ p }}</a>
+                </li>
+                }
+                <li class="page-item" [class.disabled]="currentPage() === totalPages()">
+                  <a class="page-link" role="button" (click)="nextPage()">Next</a>
+                </li>
+              </ul>
+            </nav>
+          </div>
+          }
+        </div>
+      </div>
+    </div>
+  </div>

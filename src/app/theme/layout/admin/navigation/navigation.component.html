@@ -1,0 +1,10 @@
+<nav aria-label="Primary">
+  <div class="navbar-wrapper">
+    <div class="m-header">
+      <a [routerLink]="['/connection']" class="b-brand" aria-label="SureShift, go to connections">
+        <img src="assets/images/gemini-svg.svg" alt="SureShift" class="logo logo-lg" />
+      </a>
+    </div>
+    <app-nav-content (NavCollapsedMob)="navCollapseMob()" (SubmenuCollapse)="navSubmenuCollapse()" class="scroll-div w-100 compact" />
+  </div>
+</nav>

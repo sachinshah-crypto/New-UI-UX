@@ -1,0 +1,18 @@
+<div class="m-header">
+  <button type="button" (click)="returnToHome()" class="b-brand" aria-label="SureShift, go to connections">
+    <!-- ========   change your logo hear   ============ -->
+    <img src="assets/images/gemini-svg.svg" alt="SureShift" class="logo" />
+  </button>
+  <!-- ======= Menu collapse Icon ===== -->
+  <div class="pc-h-item">
+    <button
+      type="button"
+      class="pc-head-link head-link-secondary m-0 mobile-menu"
+      [ngClass]="{ on: navCollapsed }"
+      aria-label="Toggle navigation menu"
+      (click)="navCollapse()"
+    >
+      <i class="ti ti-menu-2"></i>
+    </button>
+  </div>
+</div>
